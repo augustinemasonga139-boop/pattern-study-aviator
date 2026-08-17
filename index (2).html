@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Harvest Sequence Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --soil:      #14211c;
+    --panel:     #1b2a23;
+    --panel-2:   #223228;
+    --line:      #33463b;
+    --wheat:     #d9a441;
+    --wheat-dim: #8a6c2e;
+    --rain:      #5b8aa6;
+    --rain-dim:  #35566a;
+    --text:      #ede8dd;
+    --text-dim:  #8fa396;
+    --good:      #7fae6b;
+    --bad:       #c17a5a;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--soil);
+    color:var(--text);
+    font-family:'IBM Plex Sans', sans-serif;
+    padding:32px 20px 80px;
+    min-height:100vh;
+  }
+  .wrap{max-width:760px;margin:0 auto;}
+
+  header{margin-bottom:28px;border-bottom:1px solid var(--line);padding-bottom:20px;}
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--wheat);
+    margin-bottom:8px;
+  }
+  h1{
+    font-family:'Fraunces', serif;
+    font-weight:500;
+    font-size:32px;
+    margin:0 0 8px;
+    letter-spacing:-0.01em;
+  }
+  header p{
+    color:var(--text-dim);
+    font-size:14px;
+    line-height:1.55;
+    margin:0;
+    max-width:56ch;
+  }
+
+  section{margin-top:28px;}
+  .label-row{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    margin-bottom:10px;
+  }
+  h2{
+    font-family:'Fraunces', serif;
+    font-weight:500;
+    font-size:17px;
+    margin:0;
+  }
+  .hint{font-size:12px;color:var(--text-dim);font-family:'IBM Plex Mono', monospace;}
+
+  textarea{
+    width:100%;
+    min-height:90px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:6px;
+    color:var(--text);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px;
+    padding:12px 14px;
+    resize:vertical;
+    line-height:1.6;
+  }
+  textarea:focus{outline:none;border-color:var(--wheat-dim);}
+  textarea::placeholder{color:#5a6b62;}
+
+  .controls{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;}
+  button{
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size:13px;
+    font-weight:500;
+    padding:9px 16px;
+    border-radius:5px;
+    border:1px solid var(--line);
+    background:var(--panel-2);
+    color:var(--text);
+    cursor:pointer;
+    transition:border-color .15s ease, background .15s ease;
+  }
+  button:hover{border-color:var(--wheat-dim);}
+  button.primary{
+    background:var(--wheat);
+    color:#211804;
+    border-color:var(--wheat);
+  }
+  button.primary:hover{background:#e6b552;}
+  button:focus-visible{outline:2px solid var(--wheat);outline-offset:2px;}
+
+  .error-box{
+    display:none;
+    margin-top:14px;
+    padding:12px 14px;
+    background:#2a1f1a;
+    border:1px solid var(--bad);
+    border-radius:6px;
+    font-size:13px;
+    color:#e3b8a4;
+    font-family:'IBM Plex Mono', monospace;
+  }
+
+  .results{display:none;}
+
+  /* Streak ribbon */
+  .ribbon-track{
+    display:flex;
+    flex-wrap:wrap;
+    gap:3px;
+    padding:14px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:6px;
+  }
+  .cell{
+    width:16px;height:16px;border-radius:3px;
+    flex-shrink:0;
+  }
+  .cell.big{background:var(--wheat);}
+  .cell.small{background:var(--rain);}
+  .cell.predicted{
+    width:16px;height:16px;border-radius:3px;
+    border:2px dashed var(--text);
+    background:transparent;
+  }
+  .legend{display:flex;gap:18px;margin-top:10px;font-size:12px;color:var(--text-dim);}
+  .legend span{display:inline-flex;align-items:center;gap:6px;}
+  .swatch{width:10px;height:10px;border-radius:2px;display:inline-block;}
+
+  /* Stat cards */
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .stat-card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:14px 16px;
+  }
+  .stat-card .k{font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.08em;font-family:'IBM Plex Mono', monospace;}
+  .stat-card .v{font-family:'Fraunces', serif;font-size:24px;margin-top:4px;}
+  .verdict{
+    margin-top:14px;
+    padding:14px 16px;
+    border-radius:6px;
+    font-size:13.5px;
+    line-height:1.6;
+    border:1px solid;
+  }
+  .verdict.dependent{background:rgba(127,174,107,0.1);border-color:var(--good);color:#c3dbb6;}
+  .verdict.random{background:rgba(193,122,90,0.1);border-color:var(--bad);color:#e3bda9;}
+
+  /* backtest table */
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);}
+  th{font-family:'IBM Plex Mono', monospace;font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;font-weight:500;}
+  td.num{font-family:'IBM Plex Mono', monospace;}
+  tr.best td{color:var(--wheat);}
+  .bar-bg{background:var(--panel-2);border-radius:3px;height:6px;width:100%;overflow:hidden;margin-top:4px;}
+  .bar-fill{background:var(--wheat);height:100%;}
+  .bar-fill.baseline{background:var(--text-dim);}
+
+  /* prediction panel */
+  .predict-panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:18px;
+  }
+  .predict-row{display:flex;align-items:center;gap:14px;margin-bottom:10px;}
+  .predict-row:last-child{margin-bottom:0;}
+  .predict-label{width:70px;font-family:'IBM Plex Mono', monospace;font-size:13px;color:var(--text-dim);}
+  .predict-bar-bg{flex:1;background:var(--panel-2);border-radius:4px;height:22px;overflow:hidden;position:relative;}
+  .predict-bar-fill{height:100%;display:flex;align-items:center;padding-left:8px;font-size:12px;font-family:'IBM Plex Mono', monospace;color:#14211c;font-weight:600;}
+  .predict-bar-fill.big{background:var(--wheat);}
+  .predict-bar-fill.small{background:var(--rain);color:#14211c;}
+  .predict-context{font-size:12px;color:var(--text-dim);margin-top:12px;font-family:'IBM Plex Mono', monospace;}
+
+  .order-select{display:flex;gap:8px;margin-bottom:14px;}
+  .order-btn{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    padding:6px 12px;
+    border-radius:5px;
+    border:1px solid var(--line);
+    background:transparent;
+    color:var(--text-dim);
+    cursor:pointer;
+  }
+  .order-btn.active{border-color:var(--wheat);color:var(--wheat);}
+
+  footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-size:12px;color:var(--text-dim);line-height:1.6;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Harvest Sequence Analyzer</div>
+    <h1>Is there really a pattern here?</h1>
+    <p>Paste a sequence of yield outcomes (big / small) across harvest cycles. This checks whether the sequence shows genuine statistical dependency before fitting anything — and if it does, compares Markov models of different memory lengths to find which actually predicts better than a naive guess.</p>
+  </header>
+
+  <section>
+    <div class="label-row">
+      <h2>Your sequence</h2>
+      <span class="hint">big/small, b/s, or 1/0 — comma, space or newline separated</span>
+    </div>
+    <textarea id="seqInput" placeholder="e.g. big, small, small, small, big, big, small, big, small, small, big, big, big, small, big, small, small, small, big, big"></textarea>
+    <div class="controls">
+      <button class="primary" id="analyzeBtn">Analyze sequence</button>
+      <button id="exampleBtn">Load example</button>
+    </div>
+    <div class="error-box" id="errorBox"></div>
+  </section>
+
+  <div class="results" id="results">
+
+    <section>
+      <div class="label-row"><h2>Sequence, visually</h2><span class="hint" id="lenHint"></span></div>
+      <div class="ribbon-track" id="ribbon"></div>
+      <div class="legend">
+        <span><span class="swatch" style="background:var(--wheat)"></span>big</span>
+        <span><span class="swatch" style="background:var(--rain)"></span>small</span>
+      </div>
+    </section>
+
+    <section>
+      <h2>Is it actually non-random?</h2>
+      <div class="stat-grid" style="margin-top:10px;">
+        <div class="stat-card">
+          <div class="k">Observed runs</div>
+          <div class="v" id="runsObs">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="k">Expected under randomness</div>
+          <div class="v" id="runsExp">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="k">Z-score</div>
+          <div class="v" id="zScore">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="k">P-value</div>
+          <div class="v" id="pValue">—</div>
+        </div>
+      </div>
+      <div class="verdict" id="verdict"></div>
+    </section>
+
+    <section>
+      <h2>Which memory length predicts best?</h2>
+      <p class="hint" style="margin-bottom:10px;">Trained on the first 80% of your sequence, tested on the remaining 20% — measured against the naive baseline of always guessing the most common outcome.</p>
+      <table>
+        <thead>
+          <tr><th>Order</th><th>Meaning</th><th>Accuracy</th><th></th></tr>
+        </thead>
+        <tbody id="backtestBody"></tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Predict the next outcome</h2>
+      <div class="order-select" id="orderSelect"></div>
+      <div class="predict-panel" id="predictPanel"></div>
+    </section>
+
+  </div>
+
+  <footer id="footer" style="display:none;">
+    Built with a Wald–Wolfowitz runs test for dependency, and order-N Markov chains with holdout backtesting. If the runs test comes back non-significant, treat any model's predictions here as noise dressed up as insight — the honest move is to say the sequence looks random rather than force a model onto it.
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  const seqInput = document.getElementById('seqInput');
+  const analyzeBtn = document.getElementById('analyzeBtn');
+  const exampleBtn = document.getElementById('exampleBtn');
+  const errorBox = document.getElementById('errorBox');
+  const results = document.getElementById('results');
+  const footer = document.getElementById('footer');
+
+  const EXAMPLE = "big, small, small, small, big, big, small, big, small, small, big, big, big, small, big, small, small, small, big, big, small, small, big, small, big, big, small, big, small, small, big, big, big, small, small, big, small, big, small, small";
+
+  exampleBtn.addEventListener('click', () => {
+    seqInput.value = EXAMPLE;
+  });
+
+  analyzeBtn.addEventListener('click', () => {
+    try{
+      const seq = parseSequence(seqInput.value);
+      if(seq.length < 12){
+        throw new Error("Need at least 12 data points for the statistics here to mean anything (you gave " + seq.length + ").");
+      }
+      errorBox.style.display = 'none';
+      runAnalysis(seq);
+      results.style.display = 'block';
+      footer.style.display = 'block';
+    }catch(err){
+      errorBox.textContent = err.message;
+      errorBox.style.display = 'block';
+      results.style.display = 'none';
+      footer.style.display = 'none';
+    }
+  });
+
+  function parseSequence(raw){
+    const tokens = raw.split(/[\s,]+/).map(t => t.trim().toLowerCase()).filter(Boolean);
+    const map = {
+      'big':'big','b':'big','large':'big','high':'big','1':'big',
+      'small':'small','s':'small','low':'small','0':'small'
+    };
+    const seq = [];
+    for(const t of tokens){
+      if(map[t]) seq.push(map[t]);
+      // silently skip unrecognized tokens
+    }
+    if(seq.length === 0) throw new Error("Couldn't find any recognizable big/small values in that input.");
+    return seq;
+  }
+
+  // ---------- Wald-Wolfowitz runs test ----------
+  function runsTest(seq){
+    const n1 = seq.filter(x => x === 'big').length;
+    const n2 = seq.filter(x => x === 'small').length;
+    const n = n1 + n2;
+    let R = 1;
+    for(let i=1;i<seq.length;i++){
+      if(seq[i] !== seq[i-1]) R++;
+    }
+    const meanR = (2*n1*n2)/n + 1;
+    const varR = (2*n1*n2*(2*n1*n2 - n)) / (n*n*(n-1));
+    const z = varR > 0 ? (R - meanR) / Math.sqrt(varR) : 0;
+    const p = 2 * (1 - normalCdf(Math.abs(z)));
+    return {n1, n2, R, meanR, z, p};
+  }
+
+  function normalCdf(x){
+    // Abramowitz-Stegun approximation of the standard normal CDF
+    const t = 1 / (1 + 0.2316419 * x);
+    const d = 0.3989423 * Math.exp(-x*x/2);
+    const prob = d * t * (0.3193815 + t*(-0.3565638 + t*(1.781478 + t*(-1.821256 + t*1.330274))));
+    return x >= 0 ? 1 - prob : prob;
+  }
+
+  // ---------- Markov model ----------
+  function buildMarkov(seq, order){
+    const model = {};
+    for(let i=0; i + order < seq.length; i++){
+      const ctx = seq.slice(i, i+order).join('|');
+      const next = seq[i+order];
+      if(!model[ctx]) model[ctx] = {big:0, small:0};
+      model[ctx][next]++;
+    }
+    const probModel = {};
+    for(const ctx in model){
+      const c = model[ctx];
+      const total = c.big + c.small;
+      probModel[ctx] = {big: c.big/total, small: c.small/total, total};
+    }
+    return probModel;
+  }
+
+  function predictFromModel(model, context){
+    const ctx = context.join('|');
+    return model[ctx] || null;
+  }
+
+  function backtest(seq, order, splitRatio){
+    const n = Math.floor(seq.length * splitRatio);
+    const train = seq.slice(0, n);
+    const test = seq.slice(n);
+    if(train.length <= order || test.length <= order) return null;
+
+    const model = buildMarkov(train, order);
+    let correct = 0, total = 0;
+    for(let i=order;i<test.length;i++){
+      const ctx = test.slice(i-order, i);
+      const actual = test[i];
+      const probs = predictFromModel(model, ctx);
+      if(probs){
+        const predicted = probs.big >= probs.small ? 'big' : 'small';
+        if(predicted === actual) correct++;
+        total++;
+      }
+    }
+    return total > 0 ? {accuracy: correct/total, total} : null;
+  }
+
+  function baselineAccuracy(seq, splitRatio){
+    const n = Math.floor(seq.length * splitRatio);
+    const train = seq.slice(0,n);
+    const test = seq.slice(n);
+    const bigCount = train.filter(x=>x==='big').length;
+    const majority = bigCount >= train.length - bigCount ? 'big' : 'small';
+    const correct = test.filter(x => x === majority).length;
+    return test.length > 0 ? correct/test.length : 0;
+  }
+
+  let currentSeq = [];
+  let currentOrder = 1;
+
+  function runAnalysis(seq){
+    currentSeq = seq;
+
+    // Ribbon
+    const ribbon = document.getElementById('ribbon');
+    ribbon.innerHTML = '';
+    seq.forEach(v => {
+      const d = document.createElement('div');
+      d.className = 'cell ' + v;
+      d.title = v;
+      ribbon.appendChild(d);
+    });
+    document.getElementById('lenHint').textContent = seq.length + ' cycles';
+
+    // Runs test
+    const rt = runsTest(seq);
+    document.getElementById('runsObs').textContent = rt.R;
+    document.getElementById('runsExp').textContent = rt.meanR.toFixed(1);
+    document.getElementById('zScore').textContent = rt.z.toFixed(2);
+    document.getElementById('pValue').textContent = rt.p.toFixed(4);
+
+    const verdict = document.getElementById('verdict');
+    if(rt.p < 0.05){
+      verdict.className = 'verdict dependent';
+      verdict.textContent = "This sequence shows statistically significant dependency (p < 0.05) — consecutive outcomes are not independent of each other. A pattern-based model is justified here.";
+    } else {
+      verdict.className = 'verdict random';
+      verdict.textContent = "No significant dependency detected (p ≥ 0.05). This sequence is statistically indistinguishable from random. Any model below may still show some backtest accuracy by chance, especially on a short sequence — treat those numbers with real skepticism rather than as a discovered pattern.";
+    }
+
+    // Backtest across orders
+    const splitRatio = 0.8;
+    const baseline = baselineAccuracy(seq, splitRatio);
+    const orderLabels = {1:'last 1 outcome', 2:'last 2 outcomes', 3:'last 3 outcomes', 4:'last 4 outcomes'};
+    const tbody = document.getElementById('backtestBody');
+    tbody.innerHTML = '';
+
+    let best = {order:null, accuracy:-1};
+    const rows = [];
+    for(let order=1; order<=4; order++){
+      const bt = backtest(seq, order, splitRatio);
+      if(bt && bt.total >= 3){
+        rows.push({order, accuracy: bt.accuracy, total: bt.total});
+        if(bt.accuracy > best.accuracy){ best = {order, accuracy: bt.accuracy}; }
+      }
+    }
+
+    const baseRow = document.createElement('tr');
+    baseRow.innerHTML = `<td class="num">—</td><td>Naive baseline (always guess majority)</td>
+      <td class="num">${(baseline*100).toFixed(1)}%<div class="bar-bg"><div class="bar-fill baseline" style="width:${(baseline*100).toFixed(1)}%"></div></div></td><td></td>`;
+    tbody.appendChild(baseRow);
+
+    rows.forEach(r => {
+      const tr = document.createElement('tr');
+      if(r.order === best.order && best.accuracy > baseline) tr.className = 'best';
+      tr.innerHTML = `<td class="num">${r.order}</td><td>${orderLabels[r.order] || ('last ' + r.order + ' outcomes')}</td>
+        <td class="num">${(r.accuracy*100).toFixed(1)}%<div class="bar-bg"><div class="bar-fill" style="width:${(r.accuracy*100).toFixed(1)}%"></div></div></td>
+        <td>${r.order === best.order && best.accuracy > baseline ? '↑ beats baseline' : ''}</td>`;
+      tbody.appendChild(tr);
+    });
+
+    if(rows.length === 0){
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td colspan="4">Sequence too short to backtest reliably. Add more data.</td>`;
+      tbody.appendChild(tr);
+    }
+
+    // Order selector for live prediction
+    currentOrder = best.order || 1;
+    const orderSelect = document.getElementById('orderSelect');
+    orderSelect.innerHTML = '';
+    [1,2,3,4].forEach(o => {
+      const btn = document.createElement('button');
+      btn.className = 'order-btn' + (o === currentOrder ? ' active' : '');
+      btn.textContent = 'Order ' + o;
+      btn.addEventListener('click', () => {
+        currentOrder = o;
+        document.querySelectorAll('.order-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderPrediction();
+      });
+      orderSelect.appendChild(btn);
+    });
+
+    renderPrediction();
+  }
+
+  function renderPrediction(){
+    const panel = document.getElementById('predictPanel');
+    const seq = currentSeq;
+    const order = currentOrder;
+
+    if(seq.length <= order){
+      panel.innerHTML = '<span class="hint">Not enough data for this order.</span>';
+      return;
+    }
+
+    const model = buildMarkov(seq, order);
+    const context = seq.slice(seq.length - order);
+    const probs = predictFromModel(model, context);
+
+    if(!probs){
+      panel.innerHTML = '<span class="hint">This exact context (' + context.join(', ') + ') hasn&#39;t occurred before in your data — no basis for a prediction at this order. Try a lower order.</span>';
+      return;
+    }
+
+    const bigPct = (probs.big*100).toFixed(1);
+    const smallPct = (probs.small*100).toFixed(1);
+
+    panel.innerHTML = `
+      <div class="predict-row">
+        <div class="predict-label">big</div>
+        <div class="predict-bar-bg"><div class="predict-bar-fill big" style="width:${bigPct}%">${bigPct}%</div></div>
+      </div>
+      <div class="predict-row">
+        <div class="predict-label">small</div>
+        <div class="predict-bar-bg"><div class="predict-bar-fill small" style="width:${smallPct}%">${smallPct}%</div></div>
+      </div>
+      <div class="predict-context">Based on the last ${order} outcome${order>1?'s':''} (${context.join(', ')}), seen ${probs.total} time${probs.total===1?'':'s'} in your data.</div>
+    `;
+
+    // update ribbon with predicted next cell (dashed)
+    const ribbon = document.getElementById('ribbon');
+    const existingPred = ribbon.querySelector('.predicted');
+    if(existingPred) existingPred.remove();
+    const predCell = document.createElement('div');
+    predCell.className = 'cell predicted';
+    predCell.title = 'predicted next: ' + (probs.big >= probs.small ? 'big' : 'small');
+    ribbon.appendChild(predCell);
+  }
+})();
+</script>
+</body>
+</html>
